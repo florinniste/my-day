@@ -15,7 +15,7 @@ const rpc=b=>{let e;for(let i=0;i<3;i++){try{const t=curl(['-L','-H','Content-Ty
 const all=()=>Object.fromEntries(rpc({a:'sync',din:0}).docs.filter(x=>x[2]!==null).map(x=>[x[0],x[2]]));
 /* evidența pornirilor, ca Florin să afle cât consumă aplicația: o cheie pe rulare, fără date personale */
 const consum=f=>({p:'setari/consum',op:'merge',d:{[`${f}_${process.env.CLAUDE_CODE_REMOTE_SESSION_ID||c.randomUUID()}`]:new Date().toISOString()}});
-const anunta=D=>{const v=C.push,l=new URL(v.sub.endpoint);if(l.origin!=='https://web.push.apple.com')throw Error('adresa nepermisa');
+const anunta=D=>{const v={...C.push,sub:D['setari/abonament']?.sub||C.push.sub},l=new URL(v.sub.endpoint);if(l.origin!=='https://web.push.apple.com')throw Error('adresa nepermisa');
   const b=s=>Buffer.from(s,'base64url'),u=s=>Buffer.from(s).toString('base64url'),z=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Bucharest'}).format(),V=p=>Object.entries(D).filter(([k])=>k.startsWith(p)).map(x=>x[1]);
   const w=D['setari/dialog']?.seen||'',n=V('dialog/').filter(q=>q.r==='c'&&q.at>w).length,t=V('sarcini/').filter(q=>!q.done&&q.date<=z).length,r=(D['setari/numar']?.ev||[]).filter(q=>q.f<=z&&(q.o||q.t>=z&&(!q.m||q.m>Date.now()))).length,m=`chat ${t+r+n} ${n}`;
   if(!n)return 'fara mesaje necitite';

@@ -15,18 +15,19 @@ h1{margin:0;font-size:32px;letter-spacing:-.02em;color:var(--g)}h2{margin:0 0 8p
 .go{background:var(--g);color:var(--on)}.b2{background:var(--soft);color:var(--g)}
 .go:disabled{opacity:.55}.card{background:var(--soft);border-radius:16px;padding:18px;display:grid;gap:14px}.card .b2{background:var(--bg)}
 .cod{border:0;background:none;color:var(--mut);font:15px/1.4 -apple-system,system-ui,sans-serif;min-height:44px;cursor:pointer}.plec main{visibility:hidden}.mut{color:var(--mut);font-size:15px}.err{color:var(--red);font-size:15px}
-</style></head><body><main>
+#cheie input{width:100%;min-height:50px;border:1px solid var(--mut);border-radius:12px;background:var(--bg);color:var(--ink);font:17px ui-monospace,monospace;padding:0 14px}</style></head><body><main>
 <h1>My Day</h1>
 <a class="go" id="open">Deschide My Day</a>
 <section class="card" id="inst" hidden><div><h2>Pune My Day pe ecranul principal</h2><ol><li>Deschide pagina în Safari și apasă butonul Partajează.</li><li>Alege „Adaugă la ecranul principal”.</li><li>Deschide My Day din iconița nouă.</li></ol></div></section>
 <section class="card" id="ask" hidden><div><h2>Notificări pentru Chat</h2><p class="mut">Primești „Ai un mesaj nou în Chat”, fără alte detalii.</p></div><button class="go" id="on">Pornește notificările</button></section>
 <section class="card" id="ok" hidden><div><h2>Notificările sunt permise</h2><p class="mut">Ca să ajungă la telefonul tău, copiază codul și trimite-l lui Claude, în proiectul My Day. E nevoie o singură dată.</p></div><button class="b2" id="copy">Copiază codul</button></section>
+<section class="card" id="cheie" hidden><div><h2>Leagă iconița nouă</h2><p class="mut">Lipește codul primit de la Claude. E nevoie o singură dată.</p></div><input id="cv" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Codul" aria-label="Codul"><button class="go" id="cb">Deschide My Day</button></section>
 <section class="card" id="no" hidden><div><h2>Notificările sunt oprite</h2><p class="mut">Le pornești din Configurări, la Notificări, My Day.</p></div></section>
 <a class="cod" id="web" style="text-align:center;padding:12px" hidden>Deschide în browser</a>
 <button class="cod" id="cod" hidden>Copiază codul de notificări</button>
 <p class="err" id="err" role="alert" hidden></p>
 </main><script src="config.js"></script><script>(()=>{ /* închis, ca numele de aici să nu se lovească de cele din aplicație */
-const $=i=>document.getElementById(i),show=k=>{for(const x of['inst','ask','ok','no'])$(x).hidden=x!==k};
+const $=i=>document.getElementById(i),show=k=>{for(const x of['inst','ask','ok','no','cheie'])$(x).hidden=x!==k};
 const fail=m=>{$('err').textContent=m;$('err').hidden=!m};
 const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 /* din iconiță deschide aplicația Claude, fără barele Safari; pagina din browser rămâne de rezervă */
@@ -57,10 +58,16 @@ const leave=async()=>{cifra();document.body.classList.add('plec');clearTimeout(l
 const des=async(k,b)=>new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},await crypto.subtle.importKey('raw',k,'AES-GCM',false,['decrypt']),b.slice(12))),bin=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return new Uint8Array(await r.arrayBuffer())};
 const indep=async()=>{let m=null;try{const b=await bin('cheie.bin'),h=await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(),info:new TextEncoder().encode('myday-app')},await crypto.subtle.importKey('raw',bytes(sub.toJSON().keys.auth),'HKDF',false,['deriveBits']),256);m=JSON.parse(new TextDecoder().decode(await des(h,b)));localStorage.setItem('md.k',JSON.stringify(m))}catch{}
   try{m=m||JSON.parse(localStorage.getItem('md.k'));if(!m)return false;const h=new TextDecoder().decode(await des(bytes(m.app),await bin('app.bin')));ready=false;clearTimeout(late);window.MD={url:m.url,key:m.key};if(await sign())history.replaceState(null,'','#chat');document.open();document.write(h);document.close();return true}catch{return false}};
+/* iconiță pusă din nou: codul deschide o copie a cheii (cheie-noua.bin, ștearsă din depozit după folosire), iar telefonul își trimite singur noul abonament de notificări */
+const cere=()=>{ready=false;document.body.classList.remove('plec');$('open').hidden=$('web').hidden=$('cod').hidden=true;show('cheie')};
+$('cb').onclick=async()=>{fail('');$('cb').disabled=true;try{const c=$('cv').value.toUpperCase().replace(/[^A-Z0-9]/g,'');let b;try{b=await bin('cheie-noua.bin?'+Date.now())}catch{return fail('Codul a expirat. Cere-i lui Claude unul nou.')}
+  let m;try{const k=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:b.slice(0,16),iterations:200000},await crypto.subtle.importKey('raw',new TextEncoder().encode(c),'PBKDF2',false,['deriveBits']),256);m=JSON.parse(new TextDecoder().decode(await des(k,b.slice(16))))}catch{return fail('Codul nu se potrivește. Copiază-l din nou, întreg.')}
+  try{const r=await(await fetch(m.url,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify({k:m.key,a:'sync',din:1e15,ops:[{p:'setari/abonament',op:'set',d:{sub:sub.toJSON(),at:new Date().toISOString()}}]})})).json();if(r.err)throw 0}catch{return fail('Nu am putut lega telefonul. Verifică internetul și apasă din nou.')}
+  localStorage.setItem('md.k',JSON.stringify(m));if(!await indep())fail('My Day nu s-a deschis. Închide aplicația și deschide-o din nou.')}finally{if($('cb'))$('cb').disabled=false}};
 const wake=()=>{if(ready&&document.visibilityState==='visible')leave()};
 document.addEventListener('visibilitychange',wake);
 addEventListener('pageshow',e=>{if(e.persisted)wake()});
 if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',wake);
-state().then(()=>{ready=!$('ok').hidden;if(ready){$('ok').hidden=true;$('cod').hidden=false;document.body.classList.add('plec');return nou().then(indep).then(x=>x||leave())}}).catch(()=>fail('Ceva nu a mers. Închide aplicația și deschide-o din nou.'));
+state().then(()=>{ready=!$('ok').hidden;if(ready){$('ok').hidden=true;$('cod').hidden=false;document.body.classList.add('plec');return nou().then(indep).then(x=>x||(localStorage.getItem('md.k')?leave():cere()))}}).catch(()=>fail('Ceva nu a mers. Închide aplicația și deschide-o din nou.'));
 })();
 </script></body></html>
