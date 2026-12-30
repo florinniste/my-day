@@ -5,7 +5,14 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   e.waitUntil(self.registration.showNotification('My Day', { body: 'Ai un mesaj nou în Chat', icon: 'icon-192.png', tag: 'chat', renotify: true }));
 });
+/* iOS deschide aplicația, nu un link de pe alt site: lasă un semn, iar pagina merge singură mai departe în Chat */
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(self.clients.openWindow(self.MYDAY.url));
+  e.waitUntil((async () => {
+    await (await caches.open('semn')).put('deschide', new Response('1'));
+    const c = (await self.clients.matchAll({ type: 'window' }))[0];
+    if (!c) return self.clients.openWindow('./');
+    c.postMessage('deschide');
+    return c.focus();
+  })());
 });
