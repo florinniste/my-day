@@ -23,6 +23,15 @@ self.addEventListener('fetch', e => {
 });
 /* iOS cere ca fiecare push să arate o notificare; textul e fix, deci nu trece nimic personal prin rețea */
 self.addEventListener('push', e => {
+  /* „nr total necitite”: doar numărul de pe iconiță, după o bifă. iOS cere și aici o notificare, așa că apare fără sunet și se închide imediat */
+  const nr = /^nr (\d+) (\d+)$/.exec(e.data?.text() || '');
+  if (nr) return e.waitUntil((async () => {
+    const n = +nr[1];
+    await (n ? self.navigator.setAppBadge?.(n) : self.navigator.clearAppBadge?.())?.catch?.(() => {});
+    await (await caches.open('semn')).put('rest', new Response(String(n - nr[2]))).catch(() => {});
+    await self.registration.showNotification('My Day', { body: n ? `Pe iconiță: ${n}` : 'Totul e bifat', icon: 'icon-192.png', tag: 'numar', silent: true });
+    for (const x of await self.registration.getNotifications({ tag: 'numar' })) x.close();
+  })());
   e.waitUntil(Promise.all([
     self.registration.showNotification('My Day', { body: 'Ai un mesaj nou în Chat', icon: 'icon-192.png', tag: 'chat', renotify: true }),
     /* numărul de pe iconiță: mesaje necitite + azi + restanțe, numărate la trimitere („chat total necitite”); rest = fără mesaje */
