@@ -13,6 +13,8 @@ if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(C.url)&&!pro
 const curl=(a,input)=>execFileSync('curl',['-sS','-m','90',...a],{input,maxBuffer:5e7}).toString();
 const rpc=b=>{let e;for(let i=0;i<3;i++){try{const t=curl(['-L','-H','Content-Type: text/plain','--data-binary','@-',C.url],JSON.stringify({k:C.key,...b}));const r=JSON.parse(t);if(r.err)throw Object.assign(Error(r.err+' '+(r.m||'')),{fin:1});return r}catch(x){e=x;if(x.fin)break}}throw Error('Google nu a raspuns: '+String(e.message).replaceAll(C.key,'***').slice(0,200))};
 const all=()=>Object.fromEntries(rpc({a:'sync',din:0}).docs.filter(x=>x[2]!==null).map(x=>[x[0],x[2]]));
+/* evidența pornirilor, ca Florin să afle cât consumă aplicația: o cheie pe rulare, fără date personale */
+const consum=f=>({p:'setari/consum',op:'merge',d:{[`${f}_${process.env.CLAUDE_CODE_REMOTE_SESSION_ID||c.randomUUID()}`]:new Date().toISOString()}});
 const anunta=D=>{const v=C.push,l=new URL(v.sub.endpoint);if(l.origin!=='https://web.push.apple.com')throw Error('adresa nepermisa');
   const b=s=>Buffer.from(s,'base64url'),u=s=>Buffer.from(s).toString('base64url'),z=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Bucharest'}).format(),V=p=>Object.entries(D).filter(([k])=>k.startsWith(p)).map(x=>x[1]);
   const w=D['setari/dialog']?.seen||'',n=V('dialog/').filter(q=>q.r==='c'&&q.at>w).length,t=V('sarcini/').filter(q=>!q.done&&q.date<=z).length,r=(D['setari/numar']?.ev||[]).filter(q=>q.f<=z&&(q.o||q.t>=z&&(!q.m||q.m>Date.now()))).length,m=`chat ${t+r+n} ${n}`;
@@ -29,7 +31,7 @@ async function conversatie(){
   const sarc=()=>{const lim=new Date(Date.now()-10*864e5).toISOString().slice(0,10);return Object.entries(D).filter(([k,t])=>k.startsWith('sarcini/')&&(!t.done||(t.doneOn||t.date)>=lim)).map(([k,t])=>JSON.stringify({id:k.slice(8),...Object.fromEntries(Object.entries(t).filter(([a,v])=>v!==''&&v!==false&&!['gid','gh','inb','liv'].includes(a)))}))};
   const mesaj=m=>JSON.stringify({id:m.id,r:m.r,at:m.at,t:m.t,...(m.re?{re:m.re}:{}),...(m.q&&!m.ok?{q:true,opt:m.opt}:{}),...(m.fa?{fa:m.fa}:{}),...(m.an?{an:true}:{})});
   if(cmd!=='chat'&&S.D){({D,rev,v2}=S);delete S.D}else ia();const alt=()=>{const v=D['setari/chatviu'];return v&&v.sid!==S.sid&&Date.parse(v.at)>Date.now()-10000};
-  if(cmd==='chat'){S={sid:c.randomUUID(),quiet:Date.now()};if(alt()){console.log('GATA: alta sesiune vorbeste deja cu Florin. Opreste-te aici.');return}viu(3e4);
+  if(cmd==='chat'){S={sid:c.randomUUID(),quiet:Date.now()};if(alt()){console.log('GATA: alta sesiune vorbeste deja cu Florin. Opreste-te aici.');return}viu(3e4);try{ia([consum('chat')])}catch{}
     console.log('ACUM',azi(),'\nNUME',D['setari/profil']?.nume||'','\nPREFERINTE',JSON.stringify(D['setari/memorie']?.fapte||[]),'\nSARCINI (deschise si bifate recent)\n'+sarc().join('\n'));
     try{const z=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Bucharest'}),i=z.format(),f=z.format(Date.now()+15*864e5);for(const id of C.cal||['primary']){const r=rpc({a:'mcp',s:'Google Calendar',t:'list_events',i:{calendarId:id,startTime:i+'T00:00:00',endTime:f+'T00:00:00',pageSize:100,orderBy:'startTime'}}).r;console.log('CALENDAR, 15 zile'+(id==='primary'?'':' (partajat)')+'\n'+r.events.map(e=>`${(e.start.dateTime||e.start.date).slice(0,16)} - ${(e.end.dateTime||e.end.date).slice(0,16)} ${e.summary||''}${e.location?' @ '+e.location.slice(0,80):''}`).join('\n'))}}catch(e){console.log('CALENDAR: nu a raspuns')}
     S.sarc=sarc();console.log('CHAT, ultimele mesaje\n'+dlg().slice(-24).map(mesaj).join('\n'))}
@@ -51,7 +53,7 @@ async function conversatie(){
 if(cmd==='citeste'){const D=all();for(const a of arg){const K=a.includes('/')?[a]:Object.keys(D).filter(k=>k.startsWith(a+'/'));for(const k of K)console.log(JSON.stringify({p:k,d:D[k]??null}))}}
 else if(cmd==='scrie'){const ops=JSON.parse(fs.readFileSync(arg[0],'utf8'));for(const x of ops)if(!['set','merge','nou','sterge'].includes(x.op)||!/^(sarcini|setari|dialog|mailuri|vreme)\/[\w-]{1,120}$/.test(x.p)||(x.op!=='sterge'&&(!x.d||typeof x.d!=='object')))throw Error('scriere gresita: '+x.p);
   for(let i=0;i<ops.length;i+=40)rpc({a:'sync',din:1e15,ops:ops.slice(i,i+40)});console.log('scrise',ops.length)}
-else if(cmd==='gata'){rpc({a:'sync',din:1e15,ops:[{p:'setari/rulare',op:'set',d:{fired_at:arg[1]||new Date().toISOString(),finished_at:new Date().toISOString(),status:arg[0]}}]});console.log('gata')}
+else if(cmd==='gata'){rpc({a:'sync',din:1e15,ops:[{p:'setari/rulare',op:'set',d:{fired_at:arg[1]||new Date().toISOString(),finished_at:new Date().toISOString(),status:arg[0]}},consum('mail')]});console.log('gata')}
 else if(cmd==='anunta')console.log(anunta(all()));
 else if(['chat','asteapta','raspunde'].includes(cmd))await conversatie();
 else throw Error('comanda necunoscuta');
