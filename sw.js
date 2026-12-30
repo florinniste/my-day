@@ -1,5 +1,5 @@
 importScripts('config.js');
-const VER = '2'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
+const VER = '3'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('pagina').then(c => c.addAll(['./', 'config.js'].map(u => new Request(u, { cache: 'reload' })))).catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
