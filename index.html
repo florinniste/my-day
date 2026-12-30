@@ -43,7 +43,7 @@ async function state(){
 $('on').onclick=async()=>{fail('');$('on').disabled=true;
   try{if(await Notification.requestPermission()==='granted'){const r=await navigator.serviceWorker.ready;await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes(MYDAY.key)})}}
   catch{fail('Notificările nu au pornit. Încearcă din nou.')}
-  $('on').disabled=false;await state().catch(()=>{})};
+  $('on').disabled=false;await intra().catch(()=>{})};
 $('copy').onclick=$('cod').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(JSON.stringify(sub));b.textContent='Cod copiat'}catch{fail('Codul nu s-a copiat. Încearcă din nou.')}};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>fail('Aplicația nu s-a pregătit. Închide-o și deschide-o din nou.'));
 /* după ce notificările sunt pornite, aplicația merge singură în My Day: la pornire și după atingerea unei notificări */
@@ -68,6 +68,7 @@ const wake=()=>{if(ready&&document.visibilityState==='visible')leave()};
 document.addEventListener('visibilitychange',wake);
 addEventListener('pageshow',e=>{if(e.persisted)wake()});
 if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',wake);
-state().then(()=>{ready=!$('ok').hidden;if(ready){$('ok').hidden=true;$('cod').hidden=false;document.body.classList.add('plec');return nou().then(indep).then(x=>x||(localStorage.getItem('md.k')?leave():cere()))}}).catch(()=>fail('Ceva nu a mers. Închide aplicația și deschide-o din nou.'));
+const intra=()=>state().then(()=>{ready=!$('ok').hidden;if(ready){$('ok').hidden=true;$('cod').hidden=false;document.body.classList.add('plec');return nou().then(indep).then(x=>x||(localStorage.getItem('md.k')?leave():cere()))}});
+intra().catch(()=>fail('Ceva nu a mers. Închide aplicația și deschide-o din nou.'));
 })();
 </script></body></html>
