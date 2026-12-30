@@ -1,5 +1,5 @@
 /* My Day: unealta sarcinilor programate. Nu conține chei: le ia din fișierul dat (setari/legatura, din baza artifactului).
-   node md.mjs <legatura> citeste <cale|colecție> [...]      un rând JSON pe document: {"p","d"}
+   node md.mjs <legatura> citeste <cale|colecție> [...]      un rând JSON pe document: {"p","d"}; „calatorii” = toate documentele setari/calatorie-…
    node md.mjs <legatura> scrie <ops.json>                   [{"p":"sarcini/x","op":"set|merge|nou|sterge","d":{...}}]
    node md.mjs <legatura> gata <SUCCES|EROARE> [început ISO] scrie setari/rulare
    node md.mjs <legatura> chat                               începe o conversație: afișează datele, apoi așteaptă mesajul lui Florin
@@ -34,12 +34,13 @@ async function conversatie(){
   if(cmd!=='chat'&&S.D){({D,rev,v2}=S);delete S.D}else ia();const alt=()=>{const v=D['setari/chatviu'];return v&&v.sid!==S.sid&&Date.parse(v.at)>Date.now()-10000};
   if(cmd==='chat'){S={sid:c.randomUUID(),quiet:Date.now()};if(alt()){console.log('GATA: alta sesiune vorbeste deja cu Florin. Opreste-te aici.');return}viu(3e4);try{ia([consum('chat')])}catch{}
     console.log('ACUM',azi(),'\nNUME',D['setari/profil']?.nume||'','\nPREFERINTE',JSON.stringify(D['setari/memorie']?.fapte||[]),'\nSARCINI (deschise si bifate recent)\n'+sarc().join('\n'));
+    {const z=azi().match(/(\d\d)\.(\d\d)\.(\d{4})/),i=z?z[3]+'-'+z[2]+'-'+z[1]:'9',V=Object.entries(D).filter(([k,x])=>k.startsWith('setari/calatorie-')&&!x.sters);if(V.length)console.log('CALATORII care urmeaza (celelalte '+V.filter(([,x])=>x.pana<i).length+', trecute: citeste calatorii)\n'+V.filter(([,x])=>x.pana>=i).map(([p,x])=>JSON.stringify({p,...x})).join('\n'))}
     S.cal=calendar();S.calAt=Date.now();console.log(S.cal||'CALENDAR: nu a raspuns')
     S.sarc=sarc();S.stiu=dlg().at(-1)?.id;console.log('CHAT, ultimele mesaje\n'+dlg().slice(-24).map(mesaj).join('\n'))}
   if(!S.sid)throw Error('ruleaza intai: chat');
   if(cmd==='raspunde'){const x=JSON.parse(fs.readFileSync(0,'utf8'));if(typeof x.t!=='string'||!x.t.trim())throw Error('lipseste t');const d=dlg(),l=d.at(-1),ops=x.ops||[];
     if(l?.r!=='f'&&!x.initiat)console.log('Mesajul are deja raspuns; nu am scris nimic.');
-    else{for(const o of ops)if(!['set','merge','nou','sterge'].includes(o.op)||!/^(sarcini\/[\w-]{1,120}|setari\/memorie)$/.test(o.p)||(o.op!=='sterge'&&(!o.d||typeof o.d!=='object'))||(o.op==='merge'||o.op==='sterge')&&!D[o.p])throw Error('scriere gresita, nu am scris nimic: '+o.op+' '+o.p);
+    else{for(const o of ops)if(!['set','merge','nou','sterge'].includes(o.op)||!/^(sarcini\/[\w-]{1,120}|setari\/memorie|setari\/calatorie-[\w-]{1,100})$/.test(o.p)||(o.op!=='sterge'&&(!o.d||typeof o.d!=='object'))||(o.op==='merge'||o.op==='sterge')&&!D[o.p])throw Error('scriere gresita, nu am scris nimic: '+o.op+' '+o.p);
       const at=new Date(Math.max(Date.now(),Date.parse(l?.at||0)+1)).toISOString(),id='c'+Date.parse(at),ok=(x.ok||[]).filter(i=>D['dialog/'+i]).map(i=>({p:'dialog/'+i,op:'merge',d:{ok:true}}));
       S.vazut=l?.id;S.stiu=id;S.calNou='';ia([...ops,...ok,{p:'dialog/'+id,op:'nou',d:{r:'c',t:x.t.trim(),at,...(x.fa?.length?{fa:x.fa}:{}),...(x.q?{q:true,...(x.opt?{opt:x.opt}:{})}:{})}},{p:'setari/chatviu',op:'set',d:{sid:S.sid,at:new Date(Date.now()+3e4).toISOString()}}]);S.bat=Date.now();S.quiet=Date.now();S.anunta=at;S.sarc=sarc();console.log('scris')}}
   salvez();
@@ -52,7 +53,7 @@ async function conversatie(){
     if(alt()){console.log('GATA: alta sesiune a preluat.');return}
     if(Date.now()-(S.calAt||0)>9e5&&Date.now()-S.quiet>6e4){S.calAt=Date.now();const x=calendar();if(x&&x!==S.cal)S.cal=S.calNou=x}
     if(Date.now()-(S.bat||0)>25000)viu(3e4);else ia(null,S.anunta?3:12);await nap(v2?50:500)}}
-if(cmd==='citeste'){const D=all();for(const a of arg){const K=a.includes('/')?[a]:Object.keys(D).filter(k=>k.startsWith(a+'/'));for(const k of K)console.log(JSON.stringify({p:k,d:D[k]??null}))}}
+if(cmd==='citeste'){const D=all();for(const a of arg){const K=a==='calatorii'?Object.keys(D).filter(k=>k.startsWith('setari/calatorie-')):a.includes('/')?[a]:Object.keys(D).filter(k=>k.startsWith(a+'/'));for(const k of K)console.log(JSON.stringify({p:k,d:D[k]??null}))}}
 else if(cmd==='scrie'){const ops=JSON.parse(fs.readFileSync(arg[0],'utf8'));for(const x of ops)if(!['set','merge','nou','sterge'].includes(x.op)||!/^(sarcini|setari|dialog|mailuri|vreme)\/[\w-]{1,120}$/.test(x.p)||(x.op!=='sterge'&&(!x.d||typeof x.d!=='object')))throw Error('scriere gresita: '+x.p);
   for(let i=0;i<ops.length;i+=40)rpc({a:'sync',din:1e15,ops:ops.slice(i,i+40)});console.log('scrise',ops.length)}
 else if(cmd==='gata'){rpc({a:'sync',din:1e15,ops:[{p:'setari/rulare',op:'set',d:{fired_at:arg[1]||new Date().toISOString(),finished_at:new Date().toISOString(),status:arg[0]}},consum('mail')]});console.log('gata')}
