@@ -43,9 +43,9 @@ $('on').onclick=async()=>{fail('');$('on').disabled=true;
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(sub));$('copy').textContent='Cod copiat'}catch{fail('Codul nu s-a copiat. Încearcă din nou.')}};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>fail('Aplicația nu s-a pregătit. Închide-o și deschide-o din nou.'));
 /* după ce notificările sunt pornite, aplicația merge singură în My Day: la pornire și după atingerea unei notificări */
-const go=()=>{location.href=MYDAY.url},sign=async()=>{try{return await(await caches.open('semn')).delete('deschide')}catch{return false}};
-const wake=async()=>{if(document.visibilityState==='visible'&&await sign())go()};
+const go=chat=>{location.href=MYDAY.url+(chat?'#chat':'')},sign=async()=>{try{return await(await caches.open('semn')).delete('deschide')}catch{return false}};
+const wake=async()=>{if(document.visibilityState==='visible'&&await sign())go(true)};
 document.addEventListener('visibilitychange',wake);
 if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',wake);
-state().then(async()=>{const back=performance.getEntriesByType('navigation')[0]?.type==='back_forward';await sign();if(!$('ok').hidden&&!back)go()}).catch(()=>fail('Ceva nu a mers. Închide aplicația și deschide-o din nou.'));
+state().then(async()=>{const back=performance.getEntriesByType('navigation')[0]?.type==='back_forward';const chat=await sign();if(!$('ok').hidden&&(chat||!back))go(chat)}).catch(()=>fail('Ceva nu a mers. Închide aplicația și deschide-o din nou.'));
 </script></body></html>
