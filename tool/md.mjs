@@ -3,7 +3,7 @@
    node md.mjs <legatura> scrie <ops.json>                   [{"p":"sarcini/x","op":"set|merge|nou|sterge","d":{...}}]
    node md.mjs <legatura> gata <SUCCES|EROARE> [început ISO] scrie setari/rulare
    node md.mjs <legatura> chat                               începe o conversație: afișează datele, apoi așteaptă mesajul lui Florin
-   node md.mjs <legatura> asteapta                           așteaptă mesajul următor (iese cu „GATA” după 6 minute de liniște)
+   node md.mjs <legatura> asteapta                           așteaptă mesajul următor (iese cu „GATA” după 2 ore de liniște)
    node md.mjs <legatura> raspunde < raspuns.json            {"t","ops","fa","q","opt","ok"}: scrie, anunță dacă nu l-a văzut, așteaptă mai departe
    node md.mjs <legatura> anunta                             notificarea „Ai un mesaj nou în Chat”, cu numărul de pe iconiță */
 import fs from 'node:fs';import c from 'node:crypto';import {execFileSync} from 'node:child_process';
@@ -30,25 +30,27 @@ async function conversatie(){
   const azi=()=>new Intl.DateTimeFormat('ro-RO',{timeZone:'Europe/Bucharest',weekday:'long',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(),salvez=()=>fs.writeFileSync(VF,JSON.stringify({...S,D,rev,v2}));
   const sarc=()=>{const lim=new Date(Date.now()-10*864e5).toISOString().slice(0,10);return Object.entries(D).filter(([k,t])=>k.startsWith('sarcini/')&&(!t.done||(t.doneOn||t.date)>=lim)).map(([k,t])=>JSON.stringify({id:k.slice(8),...Object.fromEntries(Object.entries(t).filter(([a,v])=>v!==''&&v!==false&&!['gid','gh','inb','liv'].includes(a)))}))};
   const mesaj=m=>JSON.stringify({id:m.id,r:m.r,at:m.at,t:m.t,...(m.re?{re:m.re}:{}),...(m.q&&!m.ok?{q:true,opt:m.opt}:{}),...(m.fa?{fa:m.fa}:{}),...(m.an?{an:true}:{})});
+  const calendar=()=>{try{const z=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Bucharest'}),i=z.format(),f=z.format(Date.now()+15*864e5);return(C.cal||['primary']).map(id=>'CALENDAR, 15 zile'+(id==='primary'?'':' (partajat)')+'\n'+rpc({a:'mcp',s:'Google Calendar',t:'list_events',i:{calendarId:id,startTime:i+'T00:00:00',endTime:f+'T00:00:00',pageSize:100,orderBy:'startTime'}}).r.events.map(e=>`${(e.start.dateTime||e.start.date).slice(0,16)} - ${(e.end.dateTime||e.end.date).slice(0,16)} ${e.summary||''}${e.location?' @ '+e.location.slice(0,80):''}`).join('\n')).join('\n')}catch{return''}};
   if(cmd!=='chat'&&S.D){({D,rev,v2}=S);delete S.D}else ia();const alt=()=>{const v=D['setari/chatviu'];return v&&v.sid!==S.sid&&Date.parse(v.at)>Date.now()-10000};
   if(cmd==='chat'){S={sid:c.randomUUID(),quiet:Date.now()};if(alt()){console.log('GATA: alta sesiune vorbeste deja cu Florin. Opreste-te aici.');return}viu(3e4);try{ia([consum('chat')])}catch{}
     console.log('ACUM',azi(),'\nNUME',D['setari/profil']?.nume||'','\nPREFERINTE',JSON.stringify(D['setari/memorie']?.fapte||[]),'\nSARCINI (deschise si bifate recent)\n'+sarc().join('\n'));
-    try{const z=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Bucharest'}),i=z.format(),f=z.format(Date.now()+15*864e5);for(const id of C.cal||['primary']){const r=rpc({a:'mcp',s:'Google Calendar',t:'list_events',i:{calendarId:id,startTime:i+'T00:00:00',endTime:f+'T00:00:00',pageSize:100,orderBy:'startTime'}}).r;console.log('CALENDAR, 15 zile'+(id==='primary'?'':' (partajat)')+'\n'+r.events.map(e=>`${(e.start.dateTime||e.start.date).slice(0,16)} - ${(e.end.dateTime||e.end.date).slice(0,16)} ${e.summary||''}${e.location?' @ '+e.location.slice(0,80):''}`).join('\n'))}}catch(e){console.log('CALENDAR: nu a raspuns')}
-    S.sarc=sarc();console.log('CHAT, ultimele mesaje\n'+dlg().slice(-24).map(mesaj).join('\n'))}
+    S.cal=calendar();S.calAt=Date.now();console.log(S.cal||'CALENDAR: nu a raspuns')
+    S.sarc=sarc();S.stiu=dlg().at(-1)?.id;console.log('CHAT, ultimele mesaje\n'+dlg().slice(-24).map(mesaj).join('\n'))}
   if(!S.sid)throw Error('ruleaza intai: chat');
   if(cmd==='raspunde'){const x=JSON.parse(fs.readFileSync(0,'utf8'));if(typeof x.t!=='string'||!x.t.trim())throw Error('lipseste t');const d=dlg(),l=d.at(-1),ops=x.ops||[];
     if(l?.r!=='f'&&!x.initiat)console.log('Mesajul are deja raspuns; nu am scris nimic.');
     else{for(const o of ops)if(!['set','merge','nou','sterge'].includes(o.op)||!/^(sarcini\/[\w-]{1,120}|setari\/memorie)$/.test(o.p)||(o.op!=='sterge'&&(!o.d||typeof o.d!=='object'))||(o.op==='merge'||o.op==='sterge')&&!D[o.p])throw Error('scriere gresita, nu am scris nimic: '+o.op+' '+o.p);
       const at=new Date(Math.max(Date.now(),Date.parse(l?.at||0)+1)).toISOString(),id='c'+Date.parse(at),ok=(x.ok||[]).filter(i=>D['dialog/'+i]).map(i=>({p:'dialog/'+i,op:'merge',d:{ok:true}}));
-      S.vazut=l?.id;ia([...ops,...ok,{p:'dialog/'+id,op:'nou',d:{r:'c',t:x.t.trim(),at,...(x.fa?.length?{fa:x.fa}:{}),...(x.q?{q:true,...(x.opt?{opt:x.opt}:{})}:{})}},{p:'setari/chatviu',op:'set',d:{sid:S.sid,at:new Date(Date.now()+3e4).toISOString()}}]);S.bat=Date.now();S.quiet=Date.now();S.anunta=at;S.sarc=sarc();console.log('scris')}}
+      S.vazut=l?.id;S.stiu=id;S.calNou='';ia([...ops,...ok,{p:'dialog/'+id,op:'nou',d:{r:'c',t:x.t.trim(),at,...(x.fa?.length?{fa:x.fa}:{}),...(x.q?{q:true,...(x.opt?{opt:x.opt}:{})}:{})}},{p:'setari/chatviu',op:'set',d:{sid:S.sid,at:new Date(Date.now()+3e4).toISOString()}}]);S.bat=Date.now();S.quiet=Date.now();S.anunta=at;S.sarc=sarc();console.log('scris')}}
   salvez();
   for(;;){const l=dlg().at(-1),ds=D['setari/dialog']?.seen||'';
-    if(l?.r==='f'&&(l.id!==S.vazut)){S.quiet=Date.now();const n=dlg(),u=n.map(m=>m.r).lastIndexOf('c'),s=sarc(),x=s.filter(q=>!(S.sarc||[]).includes(q));S.sarc=s;salvez();console.log('MESAJ NOU de la Florin, '+azi()+(cmd!=='chat'&&x.length?'\nSarcini schimbate intre timp:\n'+x.join('\n'):'')+'\n'+n.slice(u+1).map(mesaj).join('\n'));return}
+    if(l?.r==='f'&&(l.id!==S.vazut)){S.quiet=Date.now();const n=dlg(),u=n.findIndex(m=>m.id===S.stiu),s=sarc(),x=s.filter(q=>!(S.sarc||[]).includes(q));S.sarc=s;S.stiu=l.id;salvez();console.log((S.calNou?'CALENDAR, actualizat\n'+S.calNou+'\n':'')+'MESAJ NOU de la Florin, '+azi()+(cmd!=='chat'&&x.length?'\nSarcini schimbate intre timp:\n'+x.join('\n'):'')+(n.slice(u+1).some(m=>m.r==='c')?'\n(cele cu r:c le-a raspuns aplicatia; tu raspunzi doar la ultimul)':'')+'\n'+n.slice(u+1).map(mesaj).join('\n'));return}
     if(S.anunta&&ds>=S.anunta)S.anunta='';
     if(S.anunta&&Date.now()-Date.parse(S.anunta)>9000){S.anunta='';try{console.log('notificare:',anunta(D))}catch(e){console.log('notificarea nu a plecat')}salvez()}
-    if(Date.now()-S.quiet>36e4){ia([{p:'setari/chatviu',op:'sterge'}]);salvez();console.log('GATA: Florin nu a mai scris.');return}
+    if(Date.now()-S.quiet>72e5){ia([{p:'setari/chatviu',op:'sterge'}]);salvez();console.log('GATA: Florin nu a mai scris.');return}
     if(Date.now()-start>5e5){salvez();console.log('CONTINUA: ruleaza din nou asteapta.');return}
     if(alt()){console.log('GATA: alta sesiune a preluat.');return}
+    if(Date.now()-(S.calAt||0)>9e5&&Date.now()-S.quiet>6e4){S.calAt=Date.now();const x=calendar();if(x&&x!==S.cal)S.cal=S.calNou=x}
     if(Date.now()-(S.bat||0)>25000)viu(3e4);else ia(null,S.anunta?3:12);await nap(v2?50:500)}}
 if(cmd==='citeste'){const D=all();for(const a of arg){const K=a.includes('/')?[a]:Object.keys(D).filter(k=>k.startsWith(a+'/'));for(const k of K)console.log(JSON.stringify({p:k,d:D[k]??null}))}}
 else if(cmd==='scrie'){const ops=JSON.parse(fs.readFileSync(arg[0],'utf8'));for(const x of ops)if(!['set','merge','nou','sterge'].includes(x.op)||!/^(sarcini|setari|dialog|mailuri|vreme)\/[\w-]{1,120}$/.test(x.p)||(x.op!=='sterge'&&(!x.d||typeof x.d!=='object')))throw Error('scriere gresita: '+x.p);
