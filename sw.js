@@ -1,13 +1,25 @@
 importScripts('config.js');
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('pagina').then(c => c.addAll(['./', 'config.js'].map(u => new Request(u, { cache: 'reload' })))).catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
   /* o versiune nouă se vede imediat, nu la a doua deschidere */
   for (const c of await self.clients.matchAll({ type: 'window' })) if (!c.url.includes('claude.ai')) c.navigate(c.url).catch(() => {});
 })()));
-/* pagina vine mereu proaspătă, nu din memoria de 10 minute a găzduirii */
+/* pagina vine proaspătă; când rețeaua lipsește sau întârzie (în mașină, de exemplu), după 2 secunde vine copia păstrată */
 self.addEventListener('fetch', e => {
-  if (e.request.mode === 'navigate') e.respondWith(fetch(e.request.url, { cache: 'no-store' }));
+  const u = new URL(e.request.url), nav = e.request.mode === 'navigate';
+  if (u.origin !== self.location.origin || !(nav || u.pathname.endsWith('/config.js'))) return;
+  const key = nav ? './' : 'config.js';
+  const net = fetch(e.request.url, { cache: 'no-store' }).then(async r => {
+    if (r.ok) await (await caches.open('pagina')).put(key, r.clone()).catch(() => {});
+    return r;
+  });
+  e.waitUntil(net.catch(() => {}));
+  e.respondWith((async () => {
+    const old = await caches.open('pagina').then(c => c.match(key)).catch(() => null);
+    if (!old) return net;
+    return Promise.race([net.then(r => r.ok ? r : old, () => old), new Promise(r => setTimeout(r, 2000, old))]);
+  })());
 });
 /* iOS cere ca fiecare push să arate o notificare; textul e fix, deci nu trece nimic personal prin rețea */
 self.addEventListener('push', e => {
