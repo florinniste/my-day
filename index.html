@@ -25,7 +25,7 @@ h1{margin:0;font-size:32px;letter-spacing:-.02em;color:var(--g)}h2{margin:0 0 8p
 <a class="cod" id="web" style="text-align:center;padding:12px" hidden>Deschide în browser</a>
 <button class="cod" id="cod" hidden>Copiază codul de notificări</button>
 <p class="err" id="err" role="alert" hidden></p>
-</main><script src="config.js"></script><script>
+</main><script src="config.js"></script><script>(()=>{ /* închis, ca numele de aici să nu se lovească de cele din aplicație */
 const $=i=>document.getElementById(i),show=k=>{for(const x of['inst','ask','ok','no'])$(x).hidden=x!==k};
 const fail=m=>{$('err').textContent=m;$('err').hidden=!m};
 const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -51,11 +51,16 @@ const go=()=>{location.href=MYDAY.app||MYDAY.url},sign=async()=>{try{return awai
 let ready=false,late=0; /* un mesaj necitit deschide singur Chatul, din My Day */
 const cifra=async()=>{try{const n=Number(await(await(await caches.open('semn')).match('rest'))?.text())||0;await(n?navigator.setAppBadge?.(n):navigator.clearAppBadge?.())}catch{}}; /* la deschidere, din numărul de pe iconiță ies mesajele */
 /* iPhone-ul oprește pagina imediat ce se deschide My Day, deci o versiune nouă a lui sw.js trebuie așteptată înainte (cel mult 6 secunde, o singură dată) */
-const VER='3',nou=async()=>{try{const v=async()=>await(await(await caches.open('semn')).match('ver'))?.text()===VER;if(await v())return;const r=await navigator.serviceWorker.ready;r.update().catch(()=>{});for(let i=0;i<30&&!await v();i++)await new Promise(r=>setTimeout(r,200))}catch{}};
+const VER='4',nou=async()=>{try{const v=async()=>await(await(await caches.open('semn')).match('ver'))?.text()===VER;if(await v())return;const r=await navigator.serviceWorker.ready;r.update().catch(()=>{});for(let i=0;i<30&&!await v();i++)await new Promise(r=>setTimeout(r,200))}catch{}};
 const leave=async()=>{cifra();document.body.classList.add('plec');clearTimeout(late);late=setTimeout(()=>document.body.classList.remove('plec'),2500);await sign();go()};
+/* aplicația independentă: app.bin e criptată; cheia vine din cheie.bin, care se deschide doar cu abonamentul de notificări al acestui telefon, apoi rămâne pe telefon */
+const des=async(k,b)=>new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},await crypto.subtle.importKey('raw',k,'AES-GCM',false,['decrypt']),b.slice(12))),bin=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return new Uint8Array(await r.arrayBuffer())};
+const indep=async()=>{let m=null;try{const b=await bin('cheie.bin'),h=await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(),info:new TextEncoder().encode('myday-app')},await crypto.subtle.importKey('raw',bytes(sub.toJSON().keys.auth),'HKDF',false,['deriveBits']),256);m=JSON.parse(new TextDecoder().decode(await des(h,b)));localStorage.setItem('md.k',JSON.stringify(m))}catch{}
+  try{m=m||JSON.parse(localStorage.getItem('md.k'));if(!m)return false;const h=new TextDecoder().decode(await des(bytes(m.app),await bin('app.bin')));ready=false;clearTimeout(late);window.MD={url:m.url,key:m.key};if(await sign())history.replaceState(null,'','#chat');document.open();document.write(h);document.close();return true}catch{return false}};
 const wake=()=>{if(ready&&document.visibilityState==='visible')leave()};
 document.addEventListener('visibilitychange',wake);
 addEventListener('pageshow',e=>{if(e.persisted)wake()});
 if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',wake);
-state().then(()=>{ready=!$('ok').hidden;if(ready){$('ok').hidden=true;$('cod').hidden=false;document.body.classList.add('plec');return nou().then(leave)}}).catch(()=>fail('Ceva nu a mers. Închide aplicația și deschide-o din nou.'));
+state().then(()=>{ready=!$('ok').hidden;if(ready){$('ok').hidden=true;$('cod').hidden=false;document.body.classList.add('plec');return nou().then(indep).then(x=>x||leave())}}).catch(()=>fail('Ceva nu a mers. Închide aplicația și deschide-o din nou.'));
+})();
 </script></body></html>

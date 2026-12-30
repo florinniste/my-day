@@ -1,6 +1,6 @@
 importScripts('config.js');
-const VER = '3'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('pagina').then(c => c.addAll(['./', 'config.js'].map(u => new Request(u, { cache: 'reload' })))).catch(() => {})); });
+const VER = '4'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('pagina').then(c => Promise.allSettled(['./', 'config.js', 'app.bin', 'cheie.bin'].map(u => c.add(new Request(u, { cache: 'reload' })))))); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
   await (await caches.open('semn')).put('ver', new Response(VER)).catch(() => {});
@@ -10,8 +10,8 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 /* pagina vine proaspătă; când rețeaua lipsește sau întârzie (în mașină, de exemplu), după 2 secunde vine copia păstrată */
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), nav = e.request.mode === 'navigate';
-  if (u.origin !== self.location.origin || !(nav || u.pathname.endsWith('/config.js'))) return;
-  const key = nav ? './' : 'config.js';
+  if (u.origin !== self.location.origin || !(nav || /\/(config\.js|app\.bin|cheie\.bin)$/.test(u.pathname))) return;
+  const key = nav ? './' : u.pathname.split('/').pop();
   const net = fetch(e.request.url, { cache: 'no-store' }).then(async r => {
     if (r.ok) await (await caches.open('pagina')).put(key, r.clone()).catch(() => {});
     return r;
