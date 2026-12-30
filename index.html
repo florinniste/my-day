@@ -49,7 +49,7 @@ const go=chat=>{location.href=MYDAY.url+(chat?'#chat':'')},sign=async()=>{try{re
 let ready=false,late=0,chat=0; /* chat: semnul notificării ține câteva secunde, fiindcă revenirea poate anunța de două ori */
 const cifra=async()=>{try{const n=Number(await(await(await caches.open('semn')).match('rest'))?.text())||0;await(n?navigator.setAppBadge?.(n):navigator.clearAppBadge?.())}catch{}}; /* la deschidere, din numărul de pe iconiță ies mesajele */
 /* PROBĂ, până pe 31 decembrie la prânz: arată câte secunde mai rulează pagina asta sub My Day (100 + secunde), ca să știm dacă poate ține numărul la zi */
-let pr;const proba=()=>{clearInterval(pr);if(Date.now()>Date.parse('2026-12-31T10:00Z'))return;const t=Date.now();pr=setInterval(()=>{const s=Math.round((Date.now()-t)/1000);if(s>120)return clearInterval(pr);navigator.setAppBadge?.(100+s)?.catch?.(()=>{})},2000)};
+let pr;const proba=()=>{clearInterval(pr);if(Date.now()>Date.parse('2026-12-31T10:00Z'))return;const t=Date.now();navigator.setAppBadge?.(100)?.catch?.(()=>{});pr=setInterval(()=>{const s=Math.round((Date.now()-t)/1000);if(s>120)return clearInterval(pr);navigator.setAppBadge?.(100+s)?.catch?.(()=>{})},2000)};
 const leave=async()=>{await cifra();proba();document.body.classList.add('plec');clearTimeout(late);late=setTimeout(()=>document.body.classList.remove('plec'),2500);if(await sign())chat=Date.now();go(Date.now()-chat<4000)};
 const wake=()=>{if(ready&&document.visibilityState==='visible')leave()};
 document.addEventListener('visibilitychange',wake);
