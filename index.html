@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>My Day</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="My Day">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111416);--ink:light-dark(#14171a,#eceff1);--mut:light-dark(#5b6268,#a3abb1);--g:light-dark(#0b6b57,#5cc2a6);--on:light-dark(#fff,#0c1a16);--soft:light-dark(#f4f5f6,#1b1f22);--red:light-dark(#c9342b,#ff8a7f)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,system-ui,sans-serif}
+main{max-width:440px;min-height:100dvh;margin:auto;padding:calc(28px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font-size:32px;letter-spacing:-.02em;color:var(--g)}h2{margin:0 0 8px;font-size:18px}p,ol{margin:0}ol{padding-left:22px;display:grid;gap:8px}
+.go,.b2{display:grid;place-items:center;width:100%;min-height:54px;border:0;border-radius:14px;font:600 17px/1.2 inherit;font-family:inherit;font-size:17px;font-weight:600;text-decoration:none;cursor:pointer}
+.go{background:var(--g);color:var(--on)}.b2{background:var(--soft);color:var(--g)}
+.go:disabled{opacity:.55}.card{background:var(--soft);border-radius:16px;padding:18px;display:grid;gap:14px}.card .b2{background:var(--bg)}
+.mut{color:var(--mut);font-size:15px}.err{color:var(--red);font-size:15px}
+</style></head><body><main>
+<h1>My Day</h1>
+<a class="go" id="open">Deschide My Day</a>
+<section class="card" id="inst" hidden><div><h2>Pune My Day pe ecranul principal</h2><ol><li>Deschide pagina în Safari și apasă butonul Partajează.</li><li>Alege „Adaugă la ecranul principal”.</li><li>Deschide My Day din iconița nouă.</li></ol></div></section>
+<section class="card" id="ask" hidden><div><h2>Notificări pentru Chat</h2><p class="mut">Primești „Ai un mesaj nou în Chat”, fără alte detalii.</p></div><button class="go" id="on">Pornește notificările</button></section>
+<section class="card" id="ok" hidden><div><h2>Notificările sunt permise</h2><p class="mut">Ca să ajungă la telefonul tău, copiază codul și trimite-l lui Claude, în proiectul My Day. E nevoie o singură dată.</p></div><button class="b2" id="copy">Copiază codul</button></section>
+<section class="card" id="no" hidden><div><h2>Notificările sunt oprite</h2><p class="mut">Le pornești din Configurări, la Notificări, My Day.</p></div></section>
+<p class="err" id="err" role="alert" hidden></p>
+</main><script src="config.js"></script><script>
+const $=i=>document.getElementById(i),show=k=>{for(const x of['inst','ask','ok','no'])$(x).hidden=x!==k};
+const fail=m=>{$('err').textContent=m;$('err').hidden=!m};
+$('open').href=MYDAY.url;
+const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+let sub=null;
+async function state(){
+  if(!app)return show('inst');
+  if(!('serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window)){show('');return fail('Notificările au nevoie de iOS 16.4 sau mai nou.')}
+  const r=await navigator.serviceWorker.ready;sub=await r.pushManager.getSubscription();
+  show(Notification.permission==='denied'?'no':sub&&Notification.permission==='granted'?'ok':'ask');
+}
+$('on').onclick=async()=>{fail('');$('on').disabled=true;
+  try{if(await Notification.requestPermission()==='granted'){const r=await navigator.serviceWorker.ready;await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes(MYDAY.key)})}}
+  catch{fail('Notificările nu au pornit. Încearcă din nou.')}
+  $('on').disabled=false;await state().catch(()=>{})};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(sub));$('copy').textContent='Cod copiat'}catch{fail('Codul nu s-a copiat. Încearcă din nou.')}};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>fail('Aplicația nu s-a pregătit. Închide-o și deschide-o din nou.'));
+state().catch(()=>fail('Ceva nu a mers. Închide aplicația și deschide-o din nou.'));
+</script></body></html>
