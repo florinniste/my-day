@@ -18,6 +18,10 @@ h1{margin:0;font-size:32px;letter-spacing:-.02em;color:var(--g)}h2{margin:0 0 8p
 </style></head><body><main>
 <h1>My Day</h1>
 <a class="go" id="open">Deschide My Day</a>
+<!-- PROBĂ, 30 decembrie, până la 18:00: ce cale deschide aplicația Claude din iconiță -->
+<section class="card" id="pb" hidden><div><h2>Probă: care deschide fără bare?</h2><p class="mut">Încearcă pe rând. După fiecare, revino aici din iconiță.</p></div>
+<label class="mut">Numele comenzii din Comenzi rapide<input id="pn" value="My Day" autocomplete="off" style="display:block;width:100%;min-height:48px;margin-top:6px;padding:0 14px;border:1px solid var(--mut);border-radius:12px;background:var(--bg);color:var(--ink);font:17px -apple-system,system-ui,sans-serif"></label>
+<a class="b2" id="p1">1. Prin Comenzi rapide</a><a class="b2" id="p2">2. Direct în Claude</a><a class="b2" id="p3" target="_blank" rel="noopener">3. Prin link</a></section>
 <section class="card" id="inst" hidden><div><h2>Pune My Day pe ecranul principal</h2><ol><li>Deschide pagina în Safari și apasă butonul Partajează.</li><li>Alege „Adaugă la ecranul principal”.</li><li>Deschide My Day din iconița nouă.</li></ol></div></section>
 <section class="card" id="ask" hidden><div><h2>Notificări pentru Chat</h2><p class="mut">Primești „Ai un mesaj nou în Chat”, fără alte detalii.</p></div><button class="go" id="on">Pornește notificările</button></section>
 <section class="card" id="ok" hidden><div><h2>Notificările sunt permise</h2><p class="mut">Ca să ajungă la telefonul tău, copiază codul și trimite-l lui Claude, în proiectul My Day. E nevoie o singură dată.</p></div><button class="b2" id="copy">Copiază codul</button></section>
@@ -43,6 +47,7 @@ $('on').onclick=async()=>{fail('');$('on').disabled=true;
   $('on').disabled=false;await state().catch(()=>{})};
 $('copy').onclick=$('cod').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(JSON.stringify(sub));b.textContent='Cod copiat'}catch{fail('Codul nu s-a copiat. Încearcă din nou.')}};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>fail('Aplicația nu s-a pregătit. Închide-o și deschide-o din nou.'));
+const PB=app&&Date.now()<Date.parse('2026-12-30T16:00Z');if(PB){const n=$('pn'),f=()=>{$('p1').href='shortcuts://run-shortcut?name='+encodeURIComponent(n.value.trim());try{localStorage.pn=n.value}catch{}};try{n.value=localStorage.pn||n.value}catch{}n.oninput=f;f();$('p2').href=MYDAY.url.replace('https://','claude://');$('p3').href=MYDAY.url}
 /* după ce notificările sunt pornite, aplicația merge singură în My Day: la pornire și după atingerea unei notificări */
 const go=chat=>{location.href=MYDAY.url+(chat?'#chat':'')},sign=async()=>{try{return await(await caches.open('semn')).delete('deschide')}catch{return false}};
 /* la fiecare revenire în aplicație (din fundal, cu Gata, cu Înapoi) merge din nou în My Day; ecranul acesta rămâne gol, iar butonul apare numai dacă trecerea nu pornește */
@@ -50,7 +55,7 @@ let ready=false,late=0,chat=0; /* chat: semnul notificării ține câteva secund
 const cifra=async()=>{try{const n=Number(await(await(await caches.open('semn')).match('rest'))?.text())||0;await(n?navigator.setAppBadge?.(n):navigator.clearAppBadge?.())}catch{}}; /* la deschidere, din numărul de pe iconiță ies mesajele */
 /* iPhone-ul oprește pagina imediat ce se deschide My Day, deci o versiune nouă a lui sw.js trebuie așteptată înainte (cel mult 6 secunde, o singură dată) */
 const VER='2',nou=async()=>{try{const v=async()=>await(await(await caches.open('semn')).match('ver'))?.text()===VER;if(await v())return;const r=await navigator.serviceWorker.ready;r.update().catch(()=>{});for(let i=0;i<30&&!await v();i++)await new Promise(r=>setTimeout(r,200))}catch{}};
-const leave=async()=>{cifra();document.body.classList.add('plec');clearTimeout(late);late=setTimeout(()=>document.body.classList.remove('plec'),2500);if(await sign())chat=Date.now();go(Date.now()-chat<4000)};
+const leave=async()=>{cifra();if(PB){document.body.classList.remove('plec');$('pb').hidden=false;return}document.body.classList.add('plec');clearTimeout(late);late=setTimeout(()=>document.body.classList.remove('plec'),2500);if(await sign())chat=Date.now();go(Date.now()-chat<4000)};
 const wake=()=>{if(ready&&document.visibilityState==='visible')leave()};
 document.addEventListener('visibilitychange',wake);
 addEventListener('pageshow',e=>{if(e.persisted)wake()});
