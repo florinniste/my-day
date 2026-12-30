@@ -25,11 +25,11 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   e.waitUntil(Promise.all([
     self.registration.showNotification('My Day', { body: 'Ai un mesaj nou în Chat', icon: 'icon-192.png', tag: 'chat', renotify: true }),
-    /* numărul de pe iconiță: câte notificări au venit de la ultima deschidere; pagina îl șterge */
+    /* numărul de pe iconiță: mesaje necitite + azi + restanțe, numărate la trimitere („chat total necitite”); rest = fără mesaje */
     (async () => {
-      const c = await caches.open('semn'), n = 1 + (Number(await (await c.match('numar'))?.text()) || 0);
-      await c.put('numar', new Response(String(n)));
-      await self.navigator.setAppBadge?.(n);
+      const m = /^chat (\d+) (\d+)$/.exec(e.data?.text() || ''), c = await caches.open('semn');
+      if (m) await c.put('rest', new Response(String(m[1] - m[2])));
+      await self.navigator.setAppBadge?.(m ? +m[1] : 1 + (Number(await (await c.match('rest'))?.text()) || 0));
     })().catch(() => {})
   ]));
 });
