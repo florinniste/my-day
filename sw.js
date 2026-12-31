@@ -1,5 +1,5 @@
 importScripts('config.js');
-const VER = '4'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
+const VER = '5'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('pagina').then(c => Promise.allSettled(['./', 'config.js', 'app.bin', 'cheie.bin'].map(u => c.add(new Request(u, { cache: 'reload' })))))); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
@@ -35,7 +35,8 @@ self.addEventListener('push', e => {
     for (const x of await self.registration.getNotifications({ tag: 'numar' })) x.close();
   })());
   e.waitUntil(Promise.all([
-    self.registration.showNotification('My Day', { body: 'Ai un mesaj nou în Chat', icon: 'icon-192.png', tag: 'chat', renotify: true }),
+    /* „mesaj” rămâne până se deschide Chatul: dacă iOS nu anunță atingerea, pagina o deduce din faptul că notificarea nu mai e pe ecran */
+    self.registration.showNotification('My Day', { body: 'Ai un mesaj nou în Chat', icon: 'icon-192.png', tag: 'chat', renotify: true }).then(async () => (await caches.open('semn')).put('mesaj', new Response(String(Date.now())))),
     /* numărul de pe iconiță: mesaje necitite + azi + restanțe, numărate la trimitere („chat total necitite”); rest = fără mesaje */
     (async () => {
       const m = /^chat (\d+) (\d+)$/.exec(e.data?.text() || ''), c = await caches.open('semn');
@@ -48,7 +49,7 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil((async () => {
-    await (await caches.open('semn')).put('deschide', new Response('1'));
+    await (await caches.open('semn')).put('deschide', new Response(String(Date.now())));
     const c = (await self.clients.matchAll({ type: 'window' }))[0];
     if (!c) return self.clients.openWindow('./');
     c.postMessage('deschide');
