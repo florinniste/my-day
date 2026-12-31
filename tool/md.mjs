@@ -5,6 +5,7 @@
    node md.mjs <legatura> chat                               începe o conversație: afișează datele, apoi așteaptă mesajul lui Florin
    node md.mjs <legatura> asteapta                           așteaptă mesajul următor (iese cu „GATA” după 2 ore de liniște)
    node md.mjs <legatura> raspunde < raspuns.json            {"t","ops","fa","q","opt","ok"}: scrie, anunță dacă nu l-a văzut, așteaptă mai departe
+   node md.mjs <legatura> cumparaturi < cump.json        {"gata","nou","l","tot","e"}: ce a făcut Claude în OurGroceries; apoi așteaptă mai departe
    node md.mjs <legatura> anunta                             notificarea „Ai un mesaj nou în Chat”, cu numărul de pe iconiță */
 import fs from 'node:fs';import c from 'node:crypto';import {execFileSync} from 'node:child_process';
 const [,,cfgF,cmd,...arg]=process.argv;
@@ -38,14 +39,25 @@ async function conversatie(){
     S.cal=calendar();S.calAt=Date.now();console.log(S.cal||'CALENDAR: nu a raspuns')
     S.sarc=sarc();S.stiu=dlg().at(-1)?.id;console.log('CHAT, ultimele mesaje\n'+dlg().slice(-24).map(mesaj).join('\n'))}
   if(!S.sid)throw Error('ruleaza intai: chat');
+  /* listele din OurGroceries: pagina lasă documente „setari/cump-…”, Claude le duce în OurGroceries, iar aici se scrie copia și se șterg cele făcute */
+  const cuL=()=>D['setari/cumparaturi']?.l||[],cuO=()=>Object.entries(D).filter(([k,d])=>k.startsWith('setari/cump-')&&d).map(([k,d])=>({id:k.slice(12),...d})).sort((a,b)=>a.at<b.at?-1:1);
+  const cump=x=>{const E=m=>{throw Error('cumparaturi, nu am scris nimic: '+m)},id=v=>typeof v==='string'&&v&&v.length<100,O=cuO(),g=x.gata||[],L=new Map(cuL().map(l=>[l.id,structuredClone(l)]));if(!Array.isArray(g)||g.some(i=>!O.some(o=>o.id===i)))E('id necunoscut in gata');
+    for(const l of x.l||[])if(!id(l.id)||!l.n||!Array.isArray(l.i)||l.i.some(i=>!id(i.id)||!i.v))E('lista '+(l.n||l.id)+' are nevoie de id, n si i:[{id,v}]');
+    if(x.tot&&!Array.isArray(x.l))E('tot cere l');const F=new Set((x.l||[]).map(l=>l.id));
+    for(const o of O.filter(o=>g.includes(o.id)&&o.lista&&!F.has(o.lista))){const l=L.get(o.lista);if(!l)continue;if(o.adauga){if(!id(x.nou?.[o.id]))E('pune in nou id-ul din OurGroceries pentru '+o.id+' sau trimite lista intreaga in l');l.i.push({id:x.nou[o.id],v:o.adauga})}else{const i=l.i.find(i=>i.id===o.bifa);if(i)i.x=!!o.x}}
+    if(x.tot)L.clear();for(const l of x.l||[])L.set(l.id,{id:l.id,n:String(l.n),i:l.i.map(i=>({id:i.id,v:String(i.v),...(i.c?{c:String(i.c)}:{}),...(i.t?{t:String(i.t)}:{}),...(i.x?{x:true}:{})}))});
+    if(x.e){S.cuNu=true}return[{p:'setari/cumparaturi',op:'set',d:{l:[...L.values()],at:x.tot?Date.now():D['setari/cumparaturi']?.at||0,...(x.e?{e:String(x.e).slice(0,160)}:{})}},...g.map(i=>({p:'setari/cump-'+i,op:'sterge'}))]};
+  if(cmd==='cumparaturi'){ia(cump(JSON.parse(fs.readFileSync(0,'utf8'))));S.quiet=Date.now();console.log('scris')}
   if(cmd==='raspunde'){const x=JSON.parse(fs.readFileSync(0,'utf8'));if(typeof x.t!=='string'||!x.t.trim())throw Error('lipseste t');const d=dlg(),l=d.at(-1),ops=x.ops||[];
     if(l?.r!=='f'&&!x.initiat)console.log('Mesajul are deja raspuns; nu am scris nimic.');
     else{for(const o of ops)if(!['set','merge','nou','sterge'].includes(o.op)||!/^(sarcini\/[\w-]{1,120}|setari\/memorie|setari\/calatorie-[\w-]{1,100})$/.test(o.p)||(o.op!=='sterge'&&(!o.d||typeof o.d!=='object'))||(o.op==='merge'||o.op==='sterge')&&!D[o.p])throw Error('scriere gresita, nu am scris nimic: '+o.op+' '+o.p);
       const at=new Date(Math.max(Date.now(),Date.parse(l?.at||0)+1)).toISOString(),id='c'+Date.parse(at),ok=(x.ok||[]).filter(i=>D['dialog/'+i]).map(i=>({p:'dialog/'+i,op:'merge',d:{ok:true}}));
-      S.vazut=l?.id;S.stiu=id;S.calNou='';ia([...ops,...ok,{p:'dialog/'+id,op:'nou',d:{r:'c',t:x.t.trim(),at,...(x.fa?.length?{fa:x.fa}:{}),...(x.q?{q:true,...(x.opt?{opt:x.opt}:{})}:{})}},{p:'setari/chatviu',op:'set',d:{sid:S.sid,at:new Date(Date.now()+3e4).toISOString()}}]);S.bat=Date.now();S.quiet=Date.now();S.anunta=at;S.sarc=sarc();console.log('scris')}}
+      S.vazut=l?.id;S.stiu=id;S.calNou='';ia([...ops,...(x.cump?cump(x.cump):[]),...ok,{p:'dialog/'+id,op:'nou',d:{r:'c',t:x.t.trim(),at,...(x.fa?.length?{fa:x.fa}:{}),...(x.q?{q:true,...(x.opt?{opt:x.opt}:{})}:{})}},{p:'setari/chatviu',op:'set',d:{sid:S.sid,at:new Date(Date.now()+3e4).toISOString()}}]);S.bat=Date.now();S.quiet=Date.now();S.anunta=at;S.sarc=sarc();console.log('scris')}}
   salvez();
   for(;;){const l=dlg().at(-1),ds=D['setari/dialog']?.seen||'';
     if(l?.r==='f'&&(l.id!==S.vazut)){S.quiet=Date.now();const n=dlg(),u=n.findIndex(m=>m.id===S.stiu),s=sarc(),x=s.filter(q=>!(S.sarc||[]).includes(q));S.sarc=s;S.stiu=l.id;salvez();console.log((S.calNou?'CALENDAR, actualizat\n'+S.calNou+'\n':'')+'MESAJ NOU de la Florin, '+azi()+(cmd!=='chat'&&x.length?'\nSarcini schimbate intre timp:\n'+x.join('\n'):'')+(n.slice(u+1).some(m=>m.r==='c')?'\n(cele cu r:c le-a raspuns aplicatia; tu raspunzi doar la ultimul)':'')+'\n'+n.slice(u+1).map(mesaj).join('\n'));return}
+    {const O=S.cuNu?[]:cuO().filter(o=>!(S.cu?.[o.id+o.at]>Date.now()-18e4));if(O.length){S.quiet=Date.now();S.cu=S.cu||{};for(const o of O)S.cu[o.id+o.at]=Date.now();salvez();
+      const N=i=>cuL().find(l=>l.id===i)?.n||'';console.log('CUMPARATURI, de facut acum in OurGroceries:\n'+O.map(o=>JSON.stringify(o.lista?{id:o.id,listaId:o.lista,lista:N(o.lista),...(o.adauga?{adauga:o.adauga}:{produsId:o.bifa,produs:o.v,bifat:!!o.x})}:{id:o.id,citeste:'toate listele'})).join('\n'));return}}
     if(S.anunta&&ds>=S.anunta)S.anunta='';
     if(S.anunta&&Date.now()-Date.parse(S.anunta)>9000){S.anunta='';try{console.log('notificare:',anunta(D))}catch(e){console.log('notificarea nu a plecat')}salvez()}
     if(Date.now()-S.quiet>72e5){ia([{p:'setari/chatviu',op:'sterge'}]);salvez();console.log('GATA: Florin nu a mai scris.');return}
@@ -58,5 +70,5 @@ else if(cmd==='scrie'){const ops=JSON.parse(fs.readFileSync(arg[0],'utf8'));for(
   for(let i=0;i<ops.length;i+=40)rpc({a:'sync',din:1e15,ops:ops.slice(i,i+40)});console.log('scrise',ops.length)}
 else if(cmd==='gata'){rpc({a:'sync',din:1e15,ops:[{p:'setari/rulare',op:'set',d:{fired_at:arg[1]||new Date().toISOString(),finished_at:new Date().toISOString(),status:arg[0]}},consum('mail')]});console.log('gata')}
 else if(cmd==='anunta')console.log(anunta(all()));
-else if(['chat','asteapta','raspunde'].includes(cmd))await conversatie();
+else if(['chat','asteapta','raspunde','cumparaturi'].includes(cmd))await conversatie();
 else throw Error('comanda necunoscuta');
