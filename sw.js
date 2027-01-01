@@ -1,5 +1,5 @@
 importScripts('config.js');
-const VER = '7'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
+const VER = '8'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('pagina').then(c => Promise.allSettled(['./', 'config.js', 'app.bin', 'cheie.bin', 'inter-l.woff2', 'inter-e.woff2'].map(u => c.add(new Request(u, { cache: 'reload' })))))); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
@@ -7,30 +7,33 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
   /* o versiune nouă se vede imediat, nu la a doua deschidere */
   for (const c of await self.clients.matchAll({ type: 'window' })) if (!c.url.includes('claude.ai')) c.navigate(c.url).catch(() => {});
 })()));
-/* pagina vine proaspătă; când rețeaua lipsește sau întârzie (în mașină, de exemplu), după 2 secunde vine copia păstrată */
+/* totul pornește din copia de pe telefon, fără să aștepte rețeaua; versiunea nouă se descarcă în fundal, iar pagina trece singură la ea. Cu „?n” sau fără copie se cere de pe rețea */
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), nav = e.request.mode === 'navigate';
   if (u.origin !== self.location.origin || !(nav || /\/(config\.js|app\.bin|cheie\.bin|inter-\w\.woff2)$/.test(u.pathname))) return;
-  if (/\/inter-\w\.woff2$/.test(u.pathname)) return e.respondWith(caches.open('pagina').then(async c => await c.match(u.pathname.split('/').pop()) || fetch(e.request.url).then(r => { if (r.ok) c.put(u.pathname.split('/').pop(), r.clone()).catch(() => {}); return r; })));
-  const key = nav ? './' : u.pathname.split('/').pop();
-  /* app.bin are peste 300 KB: dacă versiunea publicată e cea de pe telefon, pornește copia, fără descărcare. „v” = versiunea copiei; pagina îl șterge când vede că a rămas în urmă */
+  const key = nav ? './' : u.pathname.split('/').pop(), pag = caches.open('pagina');
   const ia = async () => {
-    const r = await fetch(e.request.url, { cache: 'no-store' });
-    if (r.ok) await (await caches.open('pagina')).put(key, r.clone()).catch(() => {});
+    const r = await fetch(nav ? './' : key, { cache: 'no-store' });
+    if (r.ok) await (await pag).put(key, r.clone()).catch(() => {});
     return r;
   };
-  const net = key !== 'app.bin' ? ia() : (async () => {
-    const c = await caches.open('pagina'), t = await fetch('versiune.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').catch(() => ''), v = /^[0-9a-f]{12}$/.test(t.trim()) ? t.trim() : '';
+  if (/woff2$/.test(key)) return e.respondWith(pag.then(async c => await c.match(key) || ia()));
+  /* app.bin are peste 300 KB: se descarcă doar când versiunea publicată e alta. „v” = versiunea copiei; fără el, copia nu e sigură */
+  const nou = async () => {
+    const c = await pag, t = await fetch('versiune.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').catch(() => ''), v = /^[0-9a-f]{12}$/.test(t.trim()) ? t.trim() : '';
     if (v && await c.match('v').then(r => r?.text()) === v) { const o = await c.match(key); if (o) return o; }
     const r = await ia();
     if (r.ok && v) await c.put('v', new Response(v)).catch(() => {});
     return r;
-  })();
-  e.waitUntil(net.catch(() => {}));
+  };
+  let gata; e.waitUntil(new Promise(r => { gata = r; }));
   e.respondWith((async () => {
-    const old = await caches.open('pagina').then(c => c.match(key)).catch(() => null);
+    const c = await pag.catch(() => null), old = await c?.match(key).catch(() => null), sigur = old && !u.search.startsWith('?n') && (key !== 'app.bin' || await c.match('v'));
+    const net = key === 'app.bin' ? nou() : ia();
+    net.catch(() => {}).then(gata);
+    if (sigur) return old;
     if (!old) return net;
-    return Promise.race([net.then(r => r.ok ? r : old, () => old), new Promise(r => setTimeout(r, 2000, old))]);
+    return Promise.race([net.then(r => r.ok ? r : old, () => old), new Promise(r => setTimeout(r, 4000, old))]);
   })());
 });
 /* iOS cere ca fiecare push să arate o notificare; textul e fix, deci nu trece nimic personal prin rețea */
