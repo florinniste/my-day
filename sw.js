@@ -1,5 +1,5 @@
 importScripts('config.js');
-const VER = '9'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
+const VER = '10'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('pagina').then(c => Promise.allSettled(['./', 'config.js', 'app.bin', 'cheie.bin', 'inter-l.woff2', 'inter-e.woff2'].map(u => c.add(new Request(u, { cache: 'reload' })))))); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
@@ -51,8 +51,8 @@ self.addEventListener('push', e => {
   const fct = / factura$/.test(e.data?.text() || '');
   e.waitUntil(Promise.all([
     /* „mesaj” rămâne până se deschide Chatul: dacă iOS nu anunță atingerea, pagina o deduce din faptul că notificarea nu mai e pe ecran */
-    /* iOS scrie singur „from Memo” sub titlu, deci titlul e numele asistentului, lăsat de pagină în „semn” */
-    caches.open('semn').then(c => c.match('nume')).then(r => r?.text()).catch(() => '').then(n => self.registration.showNotification(fct ? 'Factură' : (n || 'Memo').slice(0, 20), { body: fct ? 'O factură cere atenție' : 'Ți-a scris un mesaj', icon: 'icon-192.png', tag: 'chat', renotify: true })).then(async () => (await caches.open('semn')).put('mesaj', new Response(String(Date.now())))),
+    /* iOS scrie singur „from Memo” sub titlu, deci titlul nu repetă numele; apare doar dacă asistentul are alt nume decât aplicația */
+    caches.open('semn').then(c => c.match('nume')).then(r => r?.text()).catch(() => '').then(n => self.registration.showNotification(fct ? 'O factură cere atenție' : n && n.trim() !== 'Memo' ? n.slice(0, 20) + ' ți-a scris' : 'Ți-a scris un mesaj', { body: fct ? 'Atinge ca să vezi detaliile' : 'Atinge ca să citești', icon: 'icon-192.png', tag: 'chat', renotify: true })).then(async () => (await caches.open('semn')).put('mesaj', new Response(String(Date.now())))),
     /* numărul de pe iconiță: mesaje necitite + azi + restanțe, numărate la trimitere („chat total necitite”); rest = fără mesaje */
     (async () => {
       const m = /^chat (\d+) (\d+)(?: factura)?$/.exec(e.data?.text() || ''), c = await caches.open('semn');
