@@ -2,9 +2,9 @@
 <html lang="ro"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>My Day</title><script>try{const t=localStorage.getItem('md.tema');if(t)document.documentElement.style.colorScheme=t}catch{}</script>
+<title>Memo</title><script>try{const t=localStorage.getItem('md.tema');if(t)document.documentElement.style.colorScheme=t}catch{}</script>
 <link rel="manifest" href="manifest.webmanifest?4"><link rel="apple-touch-icon" href="icon-180.png?4">
-<meta name="apple-mobile-web-app-title" content="My Day">
+<meta name="apple-mobile-web-app-title" content="Memo">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f1f3f4,#0d0f11);--ink:light-dark(#14171a,#eceff1);--mut:light-dark(#5b6268,#a3abb1);--g:light-dark(#0b6b57,#5cc2a6);--on:light-dark(#fff,#0c1a16);--soft:light-dark(#fff,#1b1f22);--red:light-dark(#c9342b,#ff8a7f)}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -16,13 +16,13 @@ h1{margin:0;font-size:32px;letter-spacing:-.02em;color:var(--g)}h2{margin:0 0 8p
 .go:disabled{opacity:.55}.card{background:var(--soft);border-radius:16px;padding:18px;display:grid;gap:14px}.card .b2{background:var(--bg)}
 .cod{border:0;background:none;color:var(--mut);font:15px/1.4 -apple-system,system-ui,sans-serif;min-height:44px;cursor:pointer}.plec main{visibility:hidden}.mut{color:var(--mut);font-size:15px}.err{color:var(--red);font-size:15px}
 #cheie input{width:100%;min-height:50px;border:1px solid var(--mut);border-radius:12px;background:var(--bg);color:var(--ink);font:17px ui-monospace,monospace;padding:0 14px}</style></head><body class="plec"><main>
-<h1>My Day</h1>
-<a class="go" id="open">Deschide My Day</a>
-<section class="card" id="inst" hidden><div><h2>Pune My Day pe ecranul principal</h2><ol><li>Deschide pagina în Safari și apasă butonul Partajează.</li><li>Alege „Adaugă la ecranul principal”.</li><li>Deschide My Day din iconița nouă.</li></ol></div></section>
+<h1>Memo</h1>
+<a class="go" id="open">Deschide Memo</a>
+<section class="card" id="inst" hidden><div><h2>Pune Memo pe ecranul principal</h2><ol><li>Deschide pagina în Safari și apasă butonul Partajează.</li><li>Alege „Adaugă la ecranul principal”.</li><li>Deschide Memo din iconița nouă.</li></ol></div></section>
 <section class="card" id="ask" hidden><div><h2>Notificări de la Memo</h2><p class="mut">Primești „Memo. Ți-a scris un mesaj”, fără alte detalii.</p></div><button class="go" id="on">Pornește notificările</button></section>
-<section class="card" id="ok" hidden><div><h2>Notificările sunt permise</h2><p class="mut">Se deschide My Day…</p></div></section>
-<section class="card" id="cheie" hidden><div><h2>Leagă iconița nouă</h2><p class="mut">Lipește codul primit de la Claude, o singură dată. Dacă nu ai unul, copiază codul de notificări de mai jos și trimite-i-l.</p></div><input id="cv" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Codul" aria-label="Codul"><button class="go" id="cb">Deschide My Day</button></section>
-<section class="card" id="no" hidden><div><h2>Notificările sunt oprite</h2><p class="mut">Le pornești din Configurări, la Notificări, My Day.</p></div></section>
+<section class="card" id="ok" hidden><div><h2>Notificările sunt permise</h2><p class="mut">Se deschide Memo…</p></div></section>
+<section class="card" id="cheie" hidden><div><h2>Leagă iconița nouă</h2><p class="mut">Lipește codul primit de la Claude, o singură dată. Dacă nu ai unul, copiază codul de notificări de mai jos și trimite-i-l.</p></div><input id="cv" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Codul" aria-label="Codul"><button class="go" id="cb">Deschide Memo</button></section>
+<section class="card" id="no" hidden><div><h2>Notificările sunt oprite</h2><p class="mut">Le pornești din Configurări, la Notificări, Memo.</p></div></section>
 <a class="cod" id="web" style="text-align:center;padding:12px" hidden>Deschide în browser</a>
 <button class="cod" id="cod" hidden>Copiază codul de notificări</button>
 <p class="err" id="err" role="alert" hidden></p>
@@ -47,12 +47,12 @@ $('on').onclick=async()=>{fail('');$('on').disabled=true;
 $('cod').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(JSON.stringify(sub));b.textContent='Cod copiat'}catch{fail('Codul nu s-a copiat. Încearcă din nou.')}};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>fail('Aplicația nu s-a pregătit. Închide-o și deschide-o din nou.'));
 /* după ce notificările sunt pornite, aplicația merge singură în My Day: la pornire și după atingerea unei notificări */
-const go=()=>{document.body.classList.remove('plec');show('');$('cod').hidden=true;$('open').hidden=false;fail('My Day nu s-a încărcat. Verifică internetul și încearcă din nou.')},sign=async()=>{try{return await(await caches.open('semn')).delete('deschide')}catch{return false}};
+const go=()=>{document.body.classList.remove('plec');show('');$('cod').hidden=true;$('open').hidden=false;fail('Memo nu s-a încărcat. Verifică internetul și încearcă din nou.')},sign=async()=>{try{return await(await caches.open('semn')).delete('deschide')}catch{return false}};
 /* la fiecare revenire în aplicație (din fundal, cu Gata, cu Înapoi) merge din nou în My Day; ecranul acesta rămâne gol, iar butonul apare numai dacă trecerea nu pornește */
 let ready=false,late=0; /* un mesaj necitit deschide singur Chatul, din My Day */
 const cifra=async()=>{try{const n=Number(await(await(await caches.open('semn')).match('rest'))?.text())||0;await(n?navigator.setAppBadge?.(n):navigator.clearAppBadge?.())}catch{}}; /* la deschidere, din numărul de pe iconiță ies mesajele */
 /* iPhone-ul oprește pagina imediat ce se deschide My Day, deci o versiune nouă a lui sw.js trebuie așteptată înainte (cel mult 6 secunde, o singură dată) */
-const VER='8',nou=async()=>{try{if(localStorage.getItem('md.sw')===VER)return;localStorage.setItem('md.sw',VER);const v=async()=>await(await(await caches.open('semn')).match('ver'))?.text()===VER;if(await v())return;const r=await navigator.serviceWorker.ready;r.update().catch(()=>{});for(let i=0;i<30&&!await v();i++)await new Promise(r=>setTimeout(r,200))}catch{}}; /* așteaptă o singură dată pentru fiecare VER: un număr nepotrivit cu sw.js ținea fiecare pornire 6 secunde */
+const VER='9',nou=async()=>{try{if(localStorage.getItem('md.sw')===VER)return;localStorage.setItem('md.sw',VER);const v=async()=>await(await(await caches.open('semn')).match('ver'))?.text()===VER;if(await v())return;const r=await navigator.serviceWorker.ready;r.update().catch(()=>{});for(let i=0;i<30&&!await v();i++)await new Promise(r=>setTimeout(r,200))}catch{}}; /* așteaptă o singură dată pentru fiecare VER: un număr nepotrivit cu sw.js ținea fiecare pornire 6 secunde */
 const leave=async()=>{cifra();document.body.classList.add('plec');clearTimeout(late);await sign();if(!await indep())go()};
 /* aplicația independentă: app.bin e criptată; cheia vine din cheie.bin, care se deschide doar cu abonamentul de notificări al acestui telefon, apoi rămâne pe telefon */
 const des=async(k,b)=>new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},await crypto.subtle.importKey('raw',k,'AES-GCM',false,['decrypt']),b.slice(12))),bin=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return new Uint8Array(await r.arrayBuffer())};
@@ -63,7 +63,7 @@ const cere=()=>{ready=false;document.body.classList.remove('plec');$('open').hid
 $('cb').onclick=async()=>{fail('');$('cb').disabled=true;try{const c=$('cv').value.toUpperCase().replace(/[^A-Z0-9]/g,'');let b;try{b=await bin('cheie-noua.bin?'+Date.now())}catch{return fail('Codul a expirat. Cere-i lui Claude unul nou.')}
   let m;try{const k=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:b.slice(0,16),iterations:200000},await crypto.subtle.importKey('raw',new TextEncoder().encode(c),'PBKDF2',false,['deriveBits']),256);m=JSON.parse(new TextDecoder().decode(await des(k,b.slice(16))))}catch{return fail('Codul nu se potrivește. Copiază-l din nou, întreg.')}
   try{const r=await(await fetch(m.url,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify({k:m.key,a:'sync',din:1e15,ops:[{p:'setari/abonament',op:'set',d:{sub:sub.toJSON(),at:new Date().toISOString()}}]})})).json();if(r.err)throw 0}catch{return fail('Nu am putut lega telefonul. Verifică internetul și apasă din nou.')}
-  localStorage.setItem('md.k',JSON.stringify(m));if(!await indep())fail('My Day nu s-a deschis. Închide aplicația și deschide-o din nou.')}finally{if($('cb'))$('cb').disabled=false}};
+  localStorage.setItem('md.k',JSON.stringify(m));if(!await indep())fail('Memo nu s-a deschis. Închide aplicația și deschide-o din nou.')}finally{if($('cb'))$('cb').disabled=false}};
 const wake=()=>{if(ready&&document.visibilityState==='visible')leave()};
 document.addEventListener('visibilitychange',wake);
 addEventListener('pageshow',e=>{if(e.persisted)wake()});
