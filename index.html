@@ -6,7 +6,7 @@
 <link rel="manifest" href="manifest.webmanifest?4"><link rel="apple-touch-icon" href="icon-180.png?4">
 <meta name="apple-mobile-web-app-title" content="My Day">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#111416);--ink:light-dark(#14171a,#eceff1);--mut:light-dark(#5b6268,#a3abb1);--g:light-dark(#0b6b57,#5cc2a6);--on:light-dark(#fff,#0c1a16);--soft:light-dark(#f4f5f6,#1b1f22);--red:light-dark(#c9342b,#ff8a7f)}
+:root{color-scheme:light dark;--bg:light-dark(#f1f3f4,#0d0f11);--ink:light-dark(#14171a,#eceff1);--mut:light-dark(#5b6268,#a3abb1);--g:light-dark(#0b6b57,#5cc2a6);--on:light-dark(#fff,#0c1a16);--soft:light-dark(#fff,#1b1f22);--red:light-dark(#c9342b,#ff8a7f)}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,system-ui,sans-serif}
 main{max-width:440px;min-height:100dvh;margin:auto;padding:calc(28px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:20px}
@@ -15,11 +15,11 @@ h1{margin:0;font-size:32px;letter-spacing:-.02em;color:var(--g)}h2{margin:0 0 8p
 .go{background:var(--g);color:var(--on)}.b2{background:var(--soft);color:var(--g)}
 .go:disabled{opacity:.55}.card{background:var(--soft);border-radius:16px;padding:18px;display:grid;gap:14px}.card .b2{background:var(--bg)}
 .cod{border:0;background:none;color:var(--mut);font:15px/1.4 -apple-system,system-ui,sans-serif;min-height:44px;cursor:pointer}.plec main{visibility:hidden}.mut{color:var(--mut);font-size:15px}.err{color:var(--red);font-size:15px}
-#cheie input{width:100%;min-height:50px;border:1px solid var(--mut);border-radius:12px;background:var(--bg);color:var(--ink);font:17px ui-monospace,monospace;padding:0 14px}</style></head><body><main>
+#cheie input{width:100%;min-height:50px;border:1px solid var(--mut);border-radius:12px;background:var(--bg);color:var(--ink);font:17px ui-monospace,monospace;padding:0 14px}</style></head><body class="plec"><main>
 <h1>My Day</h1>
 <a class="go" id="open">Deschide My Day</a>
 <section class="card" id="inst" hidden><div><h2>Pune My Day pe ecranul principal</h2><ol><li>Deschide pagina în Safari și apasă butonul Partajează.</li><li>Alege „Adaugă la ecranul principal”.</li><li>Deschide My Day din iconița nouă.</li></ol></div></section>
-<section class="card" id="ask" hidden><div><h2>Notificări pentru Chat</h2><p class="mut">Primești „Ai un mesaj nou în Chat”, fără alte detalii.</p></div><button class="go" id="on">Pornește notificările</button></section>
+<section class="card" id="ask" hidden><div><h2>Notificări de la Memo</h2><p class="mut">Primești „Memo. Ți-a scris un mesaj”, fără alte detalii.</p></div><button class="go" id="on">Pornește notificările</button></section>
 <section class="card" id="ok" hidden><div><h2>Notificările sunt permise</h2><p class="mut">Se deschide My Day…</p></div></section>
 <section class="card" id="cheie" hidden><div><h2>Leagă iconița nouă</h2><p class="mut">Lipește codul primit de la Claude, o singură dată. Dacă nu ai unul, copiază codul de notificări de mai jos și trimite-i-l.</p></div><input id="cv" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Codul" aria-label="Codul"><button class="go" id="cb">Deschide My Day</button></section>
 <section class="card" id="no" hidden><div><h2>Notificările sunt oprite</h2><p class="mut">Le pornești din Configurări, la Notificări, My Day.</p></div></section>
@@ -27,8 +27,8 @@ h1{margin:0;font-size:32px;letter-spacing:-.02em;color:var(--g)}h2{margin:0 0 8p
 <button class="cod" id="cod" hidden>Copiază codul de notificări</button>
 <p class="err" id="err" role="alert" hidden></p>
 </main><script src="config.js"></script><script>(()=>{ /* închis, ca numele de aici să nu se lovească de cele din aplicație */
-const $=i=>document.getElementById(i),show=k=>{for(const x of['inst','ask','ok','no','cheie'])$(x).hidden=x!==k};
-const fail=m=>{$('err').textContent=m;$('err').hidden=!m};
+const $=i=>document.getElementById(i),show=k=>{for(const x of['inst','ask','ok','no','cheie'])$(x).hidden=x!==k;if(k&&k!=='ok')document.body.classList.remove('plec')};
+const fail=m=>{$('err').textContent=m;$('err').hidden=!m;if(m)document.body.classList.remove('plec')};
 const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 /* My Day se deschide numai aici, în iconiță; nimic nu mai trimite spre versiunea veche din Claude */
 $('open').hidden=true;$('open').onclick=e=>{e.preventDefault();location.reload()};$('open').textContent='Încearcă din nou';
@@ -52,7 +52,7 @@ const go=()=>{document.body.classList.remove('plec');show('');$('cod').hidden=tr
 let ready=false,late=0; /* un mesaj necitit deschide singur Chatul, din My Day */
 const cifra=async()=>{try{const n=Number(await(await(await caches.open('semn')).match('rest'))?.text())||0;await(n?navigator.setAppBadge?.(n):navigator.clearAppBadge?.())}catch{}}; /* la deschidere, din numărul de pe iconiță ies mesajele */
 /* iPhone-ul oprește pagina imediat ce se deschide My Day, deci o versiune nouă a lui sw.js trebuie așteptată înainte (cel mult 6 secunde, o singură dată) */
-const VER='6',nou=async()=>{try{if(localStorage.getItem('md.sw')===VER)return;localStorage.setItem('md.sw',VER);const v=async()=>await(await(await caches.open('semn')).match('ver'))?.text()===VER;if(await v())return;const r=await navigator.serviceWorker.ready;r.update().catch(()=>{});for(let i=0;i<30&&!await v();i++)await new Promise(r=>setTimeout(r,200))}catch{}}; /* așteaptă o singură dată pentru fiecare VER: un număr nepotrivit cu sw.js ținea fiecare pornire 6 secunde */
+const VER='7',nou=async()=>{try{if(localStorage.getItem('md.sw')===VER)return;localStorage.setItem('md.sw',VER);const v=async()=>await(await(await caches.open('semn')).match('ver'))?.text()===VER;if(await v())return;const r=await navigator.serviceWorker.ready;r.update().catch(()=>{});for(let i=0;i<30&&!await v();i++)await new Promise(r=>setTimeout(r,200))}catch{}}; /* așteaptă o singură dată pentru fiecare VER: un număr nepotrivit cu sw.js ținea fiecare pornire 6 secunde */
 const leave=async()=>{cifra();document.body.classList.add('plec');clearTimeout(late);await sign();if(!await indep())go()};
 /* aplicația independentă: app.bin e criptată; cheia vine din cheie.bin, care se deschide doar cu abonamentul de notificări al acestui telefon, apoi rămâne pe telefon */
 const des=async(k,b)=>new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},await crypto.subtle.importKey('raw',k,'AES-GCM',false,['decrypt']),b.slice(12))),bin=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return new Uint8Array(await r.arrayBuffer())};

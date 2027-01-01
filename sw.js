@@ -1,6 +1,6 @@
 importScripts('config.js');
-const VER = '6'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('pagina').then(c => Promise.allSettled(['./', 'config.js', 'app.bin', 'cheie.bin'].map(u => c.add(new Request(u, { cache: 'reload' })))))); });
+const VER = '7'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('pagina').then(c => Promise.allSettled(['./', 'config.js', 'app.bin', 'cheie.bin', 'inter-l.woff2', 'inter-e.woff2'].map(u => c.add(new Request(u, { cache: 'reload' })))))); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
   await (await caches.open('semn')).put('ver', new Response(VER)).catch(() => {});
@@ -10,12 +10,22 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 /* pagina vine proaspătă; când rețeaua lipsește sau întârzie (în mașină, de exemplu), după 2 secunde vine copia păstrată */
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), nav = e.request.mode === 'navigate';
-  if (u.origin !== self.location.origin || !(nav || /\/(config\.js|app\.bin|cheie\.bin)$/.test(u.pathname))) return;
+  if (u.origin !== self.location.origin || !(nav || /\/(config\.js|app\.bin|cheie\.bin|inter-\w\.woff2)$/.test(u.pathname))) return;
+  if (/\/inter-\w\.woff2$/.test(u.pathname)) return e.respondWith(caches.open('pagina').then(async c => await c.match(u.pathname.split('/').pop()) || fetch(e.request.url).then(r => { if (r.ok) c.put(u.pathname.split('/').pop(), r.clone()).catch(() => {}); return r; })));
   const key = nav ? './' : u.pathname.split('/').pop();
-  const net = fetch(e.request.url, { cache: 'no-store' }).then(async r => {
+  /* app.bin are peste 300 KB: dacă versiunea publicată e cea de pe telefon, pornește copia, fără descărcare. „v” = versiunea copiei; pagina îl șterge când vede că a rămas în urmă */
+  const ia = async () => {
+    const r = await fetch(e.request.url, { cache: 'no-store' });
     if (r.ok) await (await caches.open('pagina')).put(key, r.clone()).catch(() => {});
     return r;
-  });
+  };
+  const net = key !== 'app.bin' ? ia() : (async () => {
+    const c = await caches.open('pagina'), t = await fetch('versiune.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').catch(() => ''), v = /^[0-9a-f]{12}$/.test(t.trim()) ? t.trim() : '';
+    if (v && await c.match('v').then(r => r?.text()) === v) { const o = await c.match(key); if (o) return o; }
+    const r = await ia();
+    if (r.ok && v) await c.put('v', new Response(v)).catch(() => {});
+    return r;
+  })();
   e.waitUntil(net.catch(() => {}));
   e.respondWith((async () => {
     const old = await caches.open('pagina').then(c => c.match(key)).catch(() => null);
