@@ -16,7 +16,8 @@ const [,,cfgF,cmd,...arg]=process.argv;
 const o=JSON.parse(fs.readFileSync(cfgF,'utf8').split('\n').find(l=>l.includes('"key"'))),C=o.data||o;
 if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(C.url)&&!process.env.MD_TEST)throw Error('adresa nepermisa');
 const curl=(a,input)=>execFileSync('curl',['-sS','-m','90',...a],{input,maxBuffer:5e7}).toString();
-const rpc=b=>{let e;for(let i=0;i<3;i++){try{const t=curl(['-L','-H','Content-Type: text/plain','--data-binary','@-',C.url],JSON.stringify({k:C.key,...b}));const r=JSON.parse(t);if(r.err)throw Object.assign(Error(r.err+' '+(r.m||'')),{fin:1});return r}catch(x){e=x;if(x.fin)break}}throw Error('Google nu a raspuns: '+String(e.message).replaceAll(C.key,'***').slice(0,200))};
+/* același document de două ori într-o cerere ar lăsa în bază bucăți din varianta mai lungă: cererea se împarte */
+const rpc=b=>{const q=new Set(),n=(b.ops||[]).findIndex(o=>q.has(o.p)||!q.add(o.p));if(n>0){rpc({...b,din:1e15,ops:b.ops.slice(0,n)});return rpc({...b,ops:b.ops.slice(n)})}let e;for(let i=0;i<3;i++){try{const t=curl(['-L','-H','Content-Type: text/plain','--data-binary','@-',C.url],JSON.stringify({k:C.key,...b}));const r=JSON.parse(t);if(r.err)throw Object.assign(Error(r.err+' '+(r.m||'')),{fin:1});return r}catch(x){e=x;if(x.fin)break}}throw Error('Google nu a raspuns: '+String(e.message).replaceAll(C.key,'***').slice(0,200))};
 const all=()=>Object.fromEntries(rpc({a:'sync',din:0}).docs.filter(x=>x[2]!==null).map(x=>[x[0],x[2]]));
 /* evidența pornirilor, ca Florin să afle cât consumă aplicația: o cheie pe rulare, fără date personale */
 /* preferințele nu se pierd: o scriere în setari/memorie adaugă la ce există; se scoate numai ce e în „uita”, cu textul exact */
