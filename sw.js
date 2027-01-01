@@ -1,5 +1,5 @@
 importScripts('config.js');
-const VER = '5'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
+const VER = '6'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('pagina').then(c => Promise.allSettled(['./', 'config.js', 'app.bin', 'cheie.bin'].map(u => c.add(new Request(u, { cache: 'reload' })))))); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
@@ -34,12 +34,15 @@ self.addEventListener('push', e => {
     await self.registration.showNotification('My Day', { body: n ? `Pe iconiță: ${n}` : 'Totul e bifat', icon: 'icon-192.png', tag: 'numar', silent: true });
     for (const x of await self.registration.getNotifications({ tag: 'numar' })) x.close();
   })());
+  /* „chat total necitite”: mesaj de la Memo; cu „factura” la sfârșit: avertizarea automată la facturi, care nu e de la Memo */
+  const fct = / factura$/.test(e.data?.text() || '');
   e.waitUntil(Promise.all([
     /* „mesaj” rămâne până se deschide Chatul: dacă iOS nu anunță atingerea, pagina o deduce din faptul că notificarea nu mai e pe ecran */
-    self.registration.showNotification('My Day', { body: 'Ai un mesaj nou în Chat', icon: 'icon-192.png', tag: 'chat', renotify: true }).then(async () => (await caches.open('semn')).put('mesaj', new Response(String(Date.now())))),
+    /* iOS scrie singur „from My Day” sub titlu, deci titlul e numele asistentului, lăsat de pagină în „semn” */
+    caches.open('semn').then(c => c.match('nume')).then(r => r?.text()).catch(() => '').then(n => self.registration.showNotification(fct ? 'My Day' : (n || 'Memo').slice(0, 20), { body: fct ? 'O factură cere atenție' : 'Ți-a scris un mesaj', icon: 'icon-192.png', tag: 'chat', renotify: true })).then(async () => (await caches.open('semn')).put('mesaj', new Response(String(Date.now())))),
     /* numărul de pe iconiță: mesaje necitite + azi + restanțe, numărate la trimitere („chat total necitite”); rest = fără mesaje */
     (async () => {
-      const m = /^chat (\d+) (\d+)$/.exec(e.data?.text() || ''), c = await caches.open('semn');
+      const m = /^chat (\d+) (\d+)(?: factura)?$/.exec(e.data?.text() || ''), c = await caches.open('semn');
       if (m) await c.put('rest', new Response(String(m[1] - m[2])));
       await self.navigator.setAppBadge?.(m ? +m[1] : 1 + (Number(await (await c.match('rest'))?.text()) || 0));
     })().catch(() => {})
