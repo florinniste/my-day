@@ -1,6 +1,6 @@
 importScripts('config.js');
-const VER = '10'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('pagina').then(c => Promise.allSettled(['./', 'config.js', 'app.bin', 'cheie.bin', 'inter-l.woff2', 'inter-e.woff2'].map(u => c.add(new Request(u, { cache: 'reload' })))))); });
+const VER = '11'; /* aceeași cu VER din index.html; se schimbă la fiecare modificare a acestui fișier */
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('pagina').then(async c => { await c.delete('v'); return Promise.allSettled(['./', 'config.js', 'app.bin', 'cheie.bin', 'inter-l.woff2', 'inter-e.woff2'].map(u => c.add(new Request(u, { cache: 'reload' })))); })); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
   await (await caches.open('semn')).put('ver', new Response(VER)).catch(() => {});
@@ -12,8 +12,9 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), nav = e.request.mode === 'navigate';
   if (u.origin !== self.location.origin || !(nav || /\/(config\.js|app\.bin|cheie\.bin|inter-\w\.woff2)$/.test(u.pathname))) return;
   const key = nav ? './' : u.pathname.split('/').pop(), pag = caches.open('pagina');
-  const ia = async () => {
-    const r = await fetch(nav ? './' : key, { cache: 'no-store' });
+  /* versiunea din adresă ocolește copiile vechi de pe serverele GitHub, care altfel se păstrau ca „noi” */
+  const ia = async v => {
+    const r = await fetch(nav ? './' : key + (v ? '?v=' + v : ''), { cache: 'no-store' });
     if (r.ok) await (await pag).put(key, r.clone()).catch(() => {});
     return r;
   };
@@ -22,7 +23,7 @@ self.addEventListener('fetch', e => {
   const nou = async () => {
     const c = await pag, t = await fetch('versiune.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').catch(() => ''), v = /^[0-9a-f]{12}$/.test(t.trim()) ? t.trim() : '';
     if (v && await c.match('v').then(r => r?.text()) === v) { const o = await c.match(key); if (o) return o; }
-    const r = await ia();
+    const r = await ia(v);
     if (r.ok && v) await c.put('v', new Response(v)).catch(() => {});
     return r;
   };
